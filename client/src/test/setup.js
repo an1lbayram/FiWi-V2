@@ -2,6 +2,25 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
+const storage = new Map();
+const fallbackStorage = {
+  getItem: (key) => storage.get(key) ?? null,
+  setItem: (key, value) => storage.set(key, String(value)),
+  removeItem: (key) => storage.delete(key),
+  clear: () => storage.clear()
+};
+let testStorage;
+try {
+  testStorage = window.localStorage;
+} catch {
+  testStorage = undefined;
+}
+
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: testStorage || fallbackStorage
+});
+
 afterEach(() => {
   cleanup();
   localStorage.clear();

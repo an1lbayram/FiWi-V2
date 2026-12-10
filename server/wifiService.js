@@ -10,10 +10,7 @@ function execPowerShell(command, options = {}) {
   return new Promise((resolve, reject) => {
     const fullCmd = `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ${command}"`;
     exec(fullCmd, { encoding: 'utf8', maxBuffer: 1024 * 1024 * 10, ...options }, (error, stdout, stderr) => {
-      if (error && !stdout) {
-        return resolve({ error: error.message, stdout: '', stderr });
-      }
-      resolve({ stdout: stdout || '', stderr: stderr || '', error: null });
+      resolve({ stdout: stdout || '', stderr: stderr || '', error: error ? error.message : null });
     });
   });
 }
@@ -44,21 +41,19 @@ function execPowerShellSafe(command, envVars = {}, options = {}) {
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
       { encoding: 'utf8', maxBuffer: 1024 * 1024 * 10, env, ...options },
       (error, stdout, stderr) => {
-        if (error && !stdout) {
-          return resolve({ error: error.message, stdout: '', stderr });
-        }
-        resolve({ stdout: stdout || '', stderr: stderr || '', error: null });
+        resolve({ stdout: stdout || '', stderr: stderr || '', error: error ? error.message : null });
       }
     );
   });
 }
 
-/**
- * Clean & normalize strings extracted from Windows command output
- */
-function cleanValue(str) {
-  if (!str) return '';
-  return str.replace(/\r/g, '').trim();
+// Windows profile names are passed as data to netsh. Reject control characters,
+// empty values, and unreasonable lengths before starting a child process.
+function isValidProfileName(profileName) {
+  return typeof profileName === 'string' &&
+    profileName.length > 0 && profileName.length <= 256 &&
+    !/[\u0000-\u001f\u007f]/.test(profileName) &&
+    profileName.trim().length > 0;
 }
 
 /**
@@ -66,13 +61,12 @@ function cleanValue(str) {
  */
 async function getSavedProfiles() {
   const { stdout, error } = await execPowerShell('netsh wlan show profiles');
-  if (error && !stdout) {
+  if (error) {
     return { success: false, profiles: [], message: error };
   }
 
   const profiles = [];
-  const lines = stdout.split('\n');
-
+  const lines = stdout.split(/\r?\n/);
   for (const line of lines) {
     if (line.includes(':')) {
       const parts = line.split(':');
@@ -99,16 +93,22 @@ async function getSavedProfiles() {
  * Get details & cleartext password for a specific saved Wi-Fi profile
  */
 async function getProfileDetails(profileName) {
-  // profileName is untrusted (comes from the client). It is never
-  // concatenated into a command string — it's passed as an environment
-  // variable and referenced via $env:FIWI_PROFILE_NAME, so it can't break out
-  // of the netsh argument or be interpreted as PowerShell/shell syntax.
+  if (!isValidProfileName(profileName)) {
+    return { success: false, error: 'Invalid profile name' };
+  }
+  // profileName is untrusted (comes from the client). It never appears in the
+  // (fixed, hard-coded) PowerShell command text itself — it travels as an
+  // environment variable and is referenced via $env:FIWI_PROFILE_NAME, whose
+  // value PowerShell treats purely as string data, not as script syntax. The
+  // '+' below just builds the "name=<value>" argument string at runtime; it
+  // still can't break out of the netsh argument because execFile (no shell)
+  // passes it to netsh as a single argv entry regardless of its contents.
   const { stdout, error } = await execPowerShellSafe(
-    '& netsh wlan show profile name=$env:FIWI_PROFILE_NAME key=clear',
+    "& netsh wlan show profile ('name=' + $env:FIWI_PROFILE_NAME) key=clear",
     { FIWI_PROFILE_NAME: profileName }
   );
 
-  if (error && !stdout) {
+  if (error) {
     return { success: false, error: error };
   }
 
@@ -119,7 +119,7 @@ async function getProfileDetails(profileName) {
   let securityKeyStatus = 'Unknown';
   let connectionType = 'ESS';
 
-  const lines = stdout.split('\n');
+  const lines = stdout.split(/\r?\n/);
 
   for (const line of lines) {
     if (!line.includes(':')) continue;
@@ -213,13 +213,16 @@ async function getAllSavedProfilesDetails() {
  * Forget/Delete a Wi-Fi profile
  */
 async function deleteProfile(profileName) {
-  // Same untrusted-input handling as getProfileDetails: passed via env var,
-  // never string-concatenated into the command.
+  if (!isValidProfileName(profileName)) {
+    return { success: false, message: 'Invalid profile name' };
+  }
+  // Same untrusted-input handling as getProfileDetails: profileName travels
+  // via env var, never appears in the fixed PowerShell command text itself.
   const { stdout, error } = await execPowerShellSafe(
-    '& netsh wlan delete profile name=$env:FIWI_PROFILE_NAME',
+    "& netsh wlan delete profile ('name=' + $env:FIWI_PROFILE_NAME)",
     { FIWI_PROFILE_NAME: profileName }
   );
-  if (error && !stdout) {
+  if (error) {
     return { success: false, message: error };
   }
   return { success: true, message: stdout.trim() };
@@ -230,7 +233,7 @@ async function deleteProfile(profileName) {
  */
 async function getActiveInterface() {
   const { stdout, error } = await execPowerShell('netsh wlan show interfaces');
-  if (error && !stdout) {
+  if (error) {
     return { success: false, connected: false, message: error };
   }
 
@@ -308,7 +311,7 @@ async function getActiveInterface() {
  * Get IP configuration (IP, Subnet, Gateway, DNS, Public IP)
  */
 async function getIpConfigDetails() {
-  const { stdout } = await execPowerShell(`
+  const { stdout, error } = await execPowerShell(`
     Get-NetIPConfiguration | Select-Object -First 1 | ForEach-Object {
       [PSCustomObject]@{
         InterfaceAlias = $_.InterfaceAlias
@@ -321,7 +324,7 @@ async function getIpConfigDetails() {
 
   let parsed = {};
   try {
-    if (stdout.trim()) {
+    if (!error && stdout.trim()) {
       parsed = JSON.parse(stdout.trim());
     }
   } catch (e) {
@@ -341,109 +344,73 @@ async function getIpConfigDetails() {
  */
 async function scanNearbyNetworks() {
   const { stdout, error } = await execPowerShell('netsh wlan show networks mode=bssid');
-  if (error && !stdout) {
-    return { success: false, networks: [], message: error };
-  }
+  if (error) return { success: false, networks: [], message: error };
 
   const networks = [];
   let currentNet = null;
   let currentBssid = null;
-
-  const lines = stdout.split('\n');
+  const lines = stdout.split(/\r?\n/);
+  const normalizeLabel = value => value.trim().toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+  const hasLabel = (key, ...labels) => labels.some(label =>
+    normalizeLabel(key).includes(normalizeLabel(label))
+  );
 
   for (const line of lines) {
     const trimmed = line.trim();
     if (!trimmed) continue;
+    const colon = trimmed.indexOf(':');
+    const key = colon < 0 ? '' : trimmed.slice(0, colon).trim();
+    const value = colon < 0 ? '' : trimmed.slice(colon + 1).trim();
 
-    if (trimmed.toLowerCase().startsWith('ssid') && !trimmed.toLowerCase().startsWith('bssid')) {
+    // Match numbered and unnumbered SSID labels, while leaving BSSID separate.
+    if (/^ssid\s*\d*$/i.test(key)) {
       if (currentNet) {
         if (currentBssid) currentNet.bssids.push(currentBssid);
         networks.push(currentNet);
       }
-      const parts = trimmed.split(':');
-      const ssidName = parts.slice(1).join(':').trim() || '(Hidden SSID)';
       currentNet = {
-        ssid: ssidName,
+        ssid: value || '(Hidden SSID)',
         networkType: 'Infrastructure',
         authentication: 'Unknown',
         encryption: 'Unknown',
         bssids: []
       };
       currentBssid = null;
-    } else if (currentNet) {
-      if (trimmed.includes(':')) {
-        const parts = trimmed.split(':');
-        const key = parts[0].trim().toLowerCase();
-        const val = parts.slice(1).join(':').trim();
-
-        if (key.includes('network type') || key.includes('ağ türü')) {
-          currentNet.networkType = val;
-        } else if (key.includes('authentication') || key.includes('kimlik doğrulaması')) {
-          currentNet.authentication = val;
-        } else if (key.includes('encryption') || key.includes('şifreleme')) {
-          currentNet.encryption = val;
-        } else if (key.startsWith('bssid')) {
-          if (currentBssid) {
-            currentNet.bssids.push(currentBssid);
-          }
-          currentBssid = {
-            mac: val,
-            signal: '0%',
-            radioType: 'Unknown',
-            channel: '1'
-          };
-        } else if (currentBssid) {
-          if (key.includes('signal') || key.includes('sinyal')) {
-            currentBssid.signal = val;
-          } else if (key.includes('radio type') || key.includes('radyo türü')) {
-            currentBssid.radioType = val;
-          } else if (key.includes('channel') || key.includes('kanal')) {
-            currentBssid.channel = val;
-          }
-        }
+    } else if (currentNet && colon >= 0) {
+      if (hasLabel(key, 'network type', 'a\u011f t\u00fcr\u00fc', 'a\u00c4\u0178 t\u00c3\u00bcr\u00c3\u00bc')) {
+        currentNet.networkType = value;
+      } else if (hasLabel(key, 'authentication', 'kimlik do\u011frulamas\u0131', 'kimlik do\u00c4\u0178rulamas\u00c4\u00b1')) {
+        currentNet.authentication = value;
+      } else if (hasLabel(key, 'encryption', '\u015fifreleme', '\u00c5\u0178ifreleme')) {
+        currentNet.encryption = value;
+      } else if (/^bssid\s*\d*$/i.test(key)) {
+        if (currentBssid) currentNet.bssids.push(currentBssid);
+        currentBssid = { mac: value, signal: '0%', radioType: 'Unknown', channel: 'Unknown' };
+      } else if (currentBssid) {
+        if (hasLabel(key, 'signal', 'sinyal')) currentBssid.signal = value;
+        else if (hasLabel(key, 'radio type', 'radyo t\u00fcr\u00fc', 'radyo t\u00c3\u00bcr\u00c3\u00bc')) currentBssid.radioType = value;
+        else if (hasLabel(key, 'channel', 'kanal')) currentBssid.channel = value;
       }
     }
   }
-
   if (currentNet) {
     if (currentBssid) currentNet.bssids.push(currentBssid);
     networks.push(currentNet);
   }
 
-  // Calculate channel usage stats and recommended channel
   const channelCounts = {};
-  networks.forEach(net => {
-    net.bssids.forEach(b => {
-      const ch = parseInt(b.channel, 10);
-      if (!isNaN(ch)) {
-        channelCounts[ch] = (channelCounts[ch] || 0) + 1;
+  for (const net of networks) {
+    for (const bssid of net.bssids) {
+      const channel = Number.parseInt(bssid.channel, 10);
+      if (Number.isInteger(channel) && channel > 0) {
+        channelCounts[channel] = (channelCounts[channel] || 0) + 1;
       }
-    });
-  });
-
-  // Recommended 2.4GHz channel out of 1, 6, 11
-  const bgChannels = [1, 6, 11];
-  let recommended24 = 1;
-  let minCount24 = Infinity;
-  bgChannels.forEach(ch => {
-    const cnt = channelCounts[ch] || 0;
-    if (cnt < minCount24) {
-      minCount24 = cnt;
-      recommended24 = ch;
     }
-  });
-
-  // Recommended 5GHz channel out of 36, 40, 44, 48, 149, 153, 157, 161
-  const fiveGhzChannels = [36, 40, 44, 48, 149, 153, 157, 161];
-  let recommended5g = 36;
-  let minCount5g = Infinity;
-  fiveGhzChannels.forEach(ch => {
-    const cnt = channelCounts[ch] || 0;
-    if (cnt < minCount5g) {
-      minCount5g = cnt;
-      recommended5g = ch;
-    }
-  });
+  }
+  const leastUsed = channels => channels.reduce((best, channel) =>
+    (channelCounts[channel] || 0) < (channelCounts[best] || 0) ? channel : best
+  );
 
   return {
     success: true,
@@ -451,8 +418,8 @@ async function scanNearbyNetworks() {
     networks,
     channelCounts,
     recommendations: {
-      recommended24GHz: recommended24,
-      recommended5GHz: recommended5g
+      recommended24GHz: leastUsed([1, 6, 11]),
+      recommended5GHz: leastUsed([36, 40, 44, 48, 149, 153, 157, 161])
     }
   };
 }
@@ -462,12 +429,12 @@ async function scanNearbyNetworks() {
  */
 async function scanLocalDevices() {
   const { stdout, error } = await execPowerShell('arp -a');
-  if (error && !stdout) {
+  if (error) {
     return { success: false, devices: [], message: error };
   }
 
   const devices = [];
-  const lines = stdout.split('\n');
+  const lines = stdout.split(/\r?\n/);
 
   for (const line of lines) {
     const parts = line.trim().split(/\s+/);
@@ -476,16 +443,21 @@ async function scanLocalDevices() {
       const mac = parts[1];
       const type = parts[2];
 
-      // Check if IP is IPv4 format
-      if (ip.match(/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/) && mac.includes('-')) {
-        // Skip broadcast & multicast addresses
-        if (ip.endsWith('.255') || ip.startsWith('224.') || ip.startsWith('239.')) continue;
+      const octets = ip.split('.');
+      const validIpv4 = octets.length === 4 && octets.every(part =>
+        /^\d{1,3}$/.test(part) && Number(part) <= 255
+      );
+      const validMac = /^(?:[0-9a-f]{2}[-:]){5}[0-9a-f]{2}$/i.test(mac);
+      if (validIpv4 && validMac) {
+        const firstOctet = Number(octets[0]);
+        if (ip === '255.255.255.255' ||
+            (firstOctet >= 224 && firstOctet <= 239)) continue;
 
         let vendor = lookupMacVendor(mac);
 
         devices.push({
           ip,
-          mac: mac.toUpperCase(),
+          mac: mac.replace(/:/g, '-').toUpperCase(),
           type: type || 'dynamic',
           vendor
         });
@@ -676,5 +648,6 @@ module.exports = {
   scanLocalDevices,
   pingHost,
   runSecurityAudit,
-  exportProfilesToCSV
+  exportProfilesToCSV,
+  isValidProfileName
 };

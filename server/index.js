@@ -18,7 +18,8 @@ const {
   scanLocalDevices,
   pingHost,
   runSecurityAudit,
-  exportProfilesToCSV
+  exportProfilesToCSV,
+  isValidProfileName
 } = require('./wifiService');
 
 // Allowed browser origin for CORS. Override via ALLOWED_ORIGIN env var if the
@@ -37,9 +38,16 @@ try {
   console.warn('[WARN] Could not write local token file:', e.message);
 }
 
+// Constant-time comparison: avoids leaking token bytes via response-time
+// differences (defense in depth even though this server is loopback-only).
+function tokensMatch(provided) {
+  if (typeof provided !== 'string' || provided.length !== AUTH_TOKEN.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(AUTH_TOKEN));
+}
+
 function requireLocalToken(req, res, next) {
   const provided = req.get('X-DatHex-Token');
-  if (!provided || provided !== AUTH_TOKEN) {
+  if (!provided || !tokensMatch(provided)) {
     return res.status(401).json({ success: false, error: 'Unauthorized: missing or invalid X-DatHex-Token header' });
   }
   next();
@@ -60,6 +68,11 @@ app.use(helmet({
 }));
 app.use(express.json());
 
+function errorMessage(err) {
+  return err && typeof err.message === 'string' ? err.message : 'Unexpected server error';
+}
+// (superseded by wifiService.isValidProfileName, re-exported and used above)
+// name.trim().length > 0 && !/[\u0000-\u001f\u007f]/.test(name);
 // Serve static frontend files from React client build
 app.use(express.static(path.join(__dirname, '../client/dist')));
 
@@ -86,31 +99,39 @@ app.get('/api/profiles', requireLocalToken, async (req, res) => {
     cache.profiles.timestamp = Date.now();
     res.json({ success: true, cached: false, profiles });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: errorMessage(err) });
   }
 });
 
 // GET /api/profiles/:name - Details for specific profile
 app.get('/api/profiles/:name', requireLocalToken, async (req, res) => {
+  if (!isValidProfileName(req.params.name)) {
+    return res.status(400).json({ success: false, error: 'Invalid profile name' });
+  }
   try {
     const details = await getProfileDetails(req.params.name);
     res.json(details);
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: errorMessage(err) });
   }
 });
 
 // POST /api/profiles/delete - Delete/Forget Wi-Fi profile
 app.post('/api/profiles/delete', requireLocalToken, async (req, res) => {
-  const { name } = req.body;
-  if (!name) return res.status(400).json({ success: false, message: 'Profile name is required' });
+  const name = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body.name : undefined;
+  if (name === undefined || name === null || name === '') {
+    return res.status(400).json({ success: false, message: 'Profile name is required' });
+  }
+  if (!isValidProfileName(name)) {
+    return res.status(400).json({ success: false, message: 'Invalid profile name' });
+  }
 
   try {
     const result = await deleteProfile(name);
     cache.profiles.data = null; // Invalidate cache
     res.json(result);
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: errorMessage(err) });
   }
 });
 
@@ -120,7 +141,7 @@ app.get('/api/active', async (req, res) => {
     const info = await getActiveInterface();
     res.json(info);
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: errorMessage(err) });
   }
 });
 
@@ -137,7 +158,7 @@ app.get('/api/nearby', async (req, res) => {
     cache.nearby.timestamp = Date.now();
     res.json({ cached: false, ...data });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: errorMessage(err) });
   }
 });
 
@@ -147,7 +168,7 @@ app.get('/api/devices', async (req, res) => {
     const data = await scanLocalDevices();
     res.json(data);
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: errorMessage(err) });
   }
 });
 
@@ -157,7 +178,7 @@ app.get('/api/audit', async (req, res) => {
     const audit = await runSecurityAudit();
     res.json(audit);
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: errorMessage(err) });
   }
 });
 
@@ -168,7 +189,7 @@ app.get('/api/ping', async (req, res) => {
     const results = await Promise.all(targets.map(host => pingHost(host)));
     res.json({ success: true, results });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: errorMessage(err) });
   }
 });
 
@@ -198,7 +219,7 @@ app.get('/api/export', requireLocalToken, async (req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename="fiwi-v2-export.json"');
     res.send(JSON.stringify(exportData, null, 2));
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: errorMessage(err) });
   }
 });
 
@@ -212,7 +233,7 @@ app.get('/api/export/csv', requireLocalToken, async (req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename="fiwi-v2-passwords.csv"');
     res.send('\uFEFF' + csvData); // Add UTF-8 BOM for Excel compatibility
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: errorMessage(err) });
   }
 });
 
@@ -220,7 +241,7 @@ app.get('/api/export/csv', requireLocalToken, async (req, res) => {
 // require the same local token, passed via the connection handshake auth.
 io.use((socket, next) => {
   const token = socket.handshake.auth && socket.handshake.auth.token;
-  if (!token || token !== AUTH_TOKEN) {
+  if (!token || !tokensMatch(token)) {
     return next(new Error('Unauthorized: missing or invalid token'));
   }
   next();
@@ -290,6 +311,14 @@ io.on('connection', (socket) => {
   });
 });
 
+// Report malformed JSON and other middleware errors as JSON instead of
+// allowing Express to emit an HTML stack trace.
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 500 ? err.status : 500;
+  res.status(status).json({ success: false, error: status < 500 ? 'Invalid request body' : 'Unexpected server error' });
+});
+
 // Fallback to index.html for React SPA router
 app.use((req, res) => {
   res.sendFile(path.join(__dirname, '../client/dist/index.html'));
@@ -324,7 +353,7 @@ if (require.main === module) {
         });
       }
     } catch (e) {
-      // Silent catch
+      console.error('[Background Audit] Failed:', errorMessage(e));
     }
   });
 }

@@ -10,9 +10,13 @@
 
 .app-grid {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
+}
+
+.app-grid > main {
+  min-width: 0;
 }
 
 /* Sidebar Styling & Responsive Navigation */
@@ -28,6 +32,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 
 /* Navbar Base Styles */
@@ -181,7 +186,7 @@
 /* Desktop & Laptop (< 1024px) */
 @media (max-width: 1024px) {
   .app-grid {
-    grid-template-columns: 220px 1fr;
+    grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
     gap: 16px;
   }
 }
@@ -189,7 +194,7 @@
 /* Tablet & Mobile Layout (< 900px) */
 @media (max-width: 900px) {
   .app-grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
 
@@ -202,15 +207,15 @@
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     background: var(--bg-card);
-    overflow: hidden;
   }
 
   .sidebar-nav {
-    flex-direction: row !important;
-    overflow-x: auto !important;
-    padding: 4px 2px 8px 2px !important;
-    gap: 8px !important;
-    white-space: nowrap !important;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px 2px 8px;
+    gap: 8px;
+    white-space: nowrap;
     -webkit-overflow-scrolling: touch;
     scroll-snap-type: x mandatory;
     scrollbar-width: thin;
@@ -235,7 +240,7 @@
     border-left: none !important;
     border-bottom: 3px solid transparent !important;
     border-radius: 10px !important;
-    flex-shrink: 0 !important;
+    flex: 0 0 auto;
     min-height: 42px;
     padding: 8px 14px !important;
     scroll-snap-align: start;
@@ -274,6 +279,7 @@
     justify-content: flex-start;
     width: 100%;
     gap: 10px;
+    min-width: 0;
   }
 
   .navbar-subtitle {
@@ -299,7 +305,7 @@
   .navbar-primary-actions {
     width: 100%;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
@@ -319,7 +325,8 @@
   }
 
   .navbar-secondary-actions .icon-btn {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
     min-height: 38px;
     padding: 6px 4px;
     display: inline-flex;
@@ -339,11 +346,14 @@
 
   .modal-overlay {
     padding: 10px !important;
+    align-items: flex-start;
   }
 
   .modal-overlay .glass-panel {
     max-height: 92vh !important;
+    max-height: 92dvh !important;
     width: 100% !important;
+    margin-block: auto;
   }
 
   .btn-primary, .btn-secondary {
@@ -379,10 +389,6 @@
 
 /* Extra Small Mobile Phones (< 360px) */
 @media (max-width: 360px) {
-  .app-container {
-    padding: 0 4px 12px 4px;
-  }
-
   .navbar-primary-actions {
     grid-template-columns: 1fr;
   }

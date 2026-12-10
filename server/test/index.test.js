@@ -14,7 +14,9 @@ import request from 'supertest';
 // `import('../index.js')` below) then picks up these same patched functions.
 const mockWifiService = require('../wifiService.js');
 for (const key of Object.keys(mockWifiService)) {
-  mockWifiService[key] = vi.fn();
+  if (key !== 'isValidProfileName') {
+    mockWifiService[key] = vi.fn();
+  }
 }
 
 // node-notifier/node-cron are real deps required at module top-level; the
@@ -26,7 +28,9 @@ const { app, AUTH_TOKEN, ALLOWED_ORIGIN } = await import('../index.js');
 const AUTH_HEADER = 'X-DatHex-Token';
 
 beforeEach(() => {
-  Object.values(mockWifiService).forEach((fn) => fn.mockReset());
+  Object.values(mockWifiService)
+    .filter((fn) => typeof fn.mockReset === 'function')
+    .forEach((fn) => fn.mockReset());
 });
 
 describe('Security: local auth token', () => {
@@ -119,6 +123,17 @@ describe('API: /api/profiles/:name', () => {
     expect(mockWifiService.getProfileDetails).toHaveBeenCalledWith('Office_5G');
     expect(res.body.name).toBe('Office_5G');
   });
+
+  it('rejects an invalid profile name without calling wifiService', async () => {
+    const invalidName = 'x'.repeat(257);
+    const res = await request(app)
+      .get(`/api/profiles/${invalidName}`)
+      .set(AUTH_HEADER, AUTH_TOKEN);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ success: false, error: 'Invalid profile name' });
+    expect(mockWifiService.getProfileDetails).not.toHaveBeenCalled();
+  });
 });
 
 describe('API: /api/profiles/delete', () => {
@@ -177,6 +192,28 @@ describe('API: /api/ping', () => {
     expect(mockWifiService.pingHost).toHaveBeenCalledWith('8.8.8.8');
     expect(mockWifiService.pingHost).toHaveBeenCalledWith('1.1.1.1');
     expect(mockWifiService.pingHost).toHaveBeenCalledWith('9.9.9.9');
+  });
+
+  it('returns 500 if a ping operation rejects', async () => {
+    mockWifiService.pingHost.mockRejectedValue(new Error('ping failed'));
+
+    const res = await request(app).get('/api/ping');
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ success: false, error: 'ping failed' });
+  });
+});
+
+describe('API: /api/devices', () => {
+  it('returns the device scan result from wifiService', async () => {
+    const devices = [{ ip: '192.168.1.20', mac: '00-11-22-33-44-55', vendor: 'Example' }];
+    mockWifiService.scanLocalDevices.mockResolvedValue({ success: true, count: 1, devices });
+
+    const res = await request(app).get('/api/devices');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true, count: 1, devices });
+    expect(mockWifiService.scanLocalDevices).toHaveBeenCalledTimes(1);
   });
 });
 

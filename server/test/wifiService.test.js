@@ -170,7 +170,7 @@ describe('scanLocalDevices', () => {
         'Interface: 192.168.1.10 --- 0xb',
         '  Internet Address      Physical Address      Type',
         '  192.168.1.1           00-15-5d-00-15-5d     dynamic',
-        '  192.168.1.255         ff-ff-ff-ff-ff-ff     static',
+        '  255.255.255.255       ff-ff-ff-ff-ff-ff     static',
         '  224.0.0.22            01-00-5e-00-00-16     static',
         '  192.168.1.50          d8-e0-e1-11-22-33     dynamic'
       ].join('\n')

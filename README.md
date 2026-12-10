@@ -27,59 +27,64 @@
 
 ---
 
-## 💻 Sistem Gereksinimleri / Requirements
+## 🚀 Kolay Kurulum
 
-1. **Windows 10 veya Windows 11**
-2. **Node.js** (v18.0.0 veya üzeri): [Node.js İndir](https://nodejs.org/)
-3. **`netsh` & PowerShell:** Windows'ta varsayılan olarak bulunur.
+### Ön koşullar
 
----
+- **Windows 10 veya Windows 11** (`netsh` ve PowerShell Wi-Fi işlemleri için gereklidir).
+- **Node.js 18 veya üzeri** ve npm: [Node.js'i indirin](https://nodejs.org/) (npm, Node.js ile birlikte kurulur).
+- Depoyu klonlamak için **Git**; Git yoksa GitHub'dan ZIP olarak indirip çıkarabilirsiniz.
 
-## 🚀 Kurulum ve Çalıştırma / Quick Start
+### Adım adım kurulum
 
-### ⚡ Tek Satırda Kurulum ve Çalıştırma (Hızlı Başlangıç)
+Komutları CMD veya PowerShell'de, proje kök dizininde sırayla çalıştırın:
 
-Terminalinizde (CMD veya PowerShell) aşağıdaki komutu çalıştırarak FiWi V2'yi anında indirip başlatabilirsiniz:
+1. Depoyu klonlayın ve proje dizinine geçin:
 
-```bash
-git clone https://github.com/an1lbayram/FiWi-V2.git && cd FiWi-V2 && cd server && npm install && cd ../client && npm install && cd .. && node server/index.js
-```
+   ```bash
+   git clone https://github.com/an1lbayram/FiWi-V2.git
+   cd FiWi-V2
+   ```
 
-*(Windows CMD kullanıyorsanız, `FiWi.bat` dosyasına çift tıklayarak da başlatabilirsiniz).*
+   ZIP indirdiyseniz terminali çıkardığınız `FiWi-V2` klasöründe açın.
 
----
+2. Sunucu bağımlılıklarını yükleyin:
 
-### 📋 Adım Adım Kurulum / Step-by-Step
+   ```bash
+   cd server
+   npm install
+   cd ..
+   ```
 
-#### 1️⃣ Depoyu Klonlayın veya İndirin
-```bash
-git clone https://github.com/an1lbayram/FiWi-V2.git
-cd FiWi-V2
-```
+3. İstemci bağımlılıklarını yükleyip üretim derlemesini oluşturun:
 
-#### 2️⃣ Sunucu (Server) Bağımlılıklarını Yükleyin
-```bash
-cd server
-npm install
-cd ..
-```
+   ```bash
+   cd client
+   npm install
+   npm run build
+   cd ..
+   ```
 
-#### 3️⃣ İstemci (Client) Bağımlılıklarını Yükleyin ve Derleyin
-```bash
-cd client
-npm install
-npm run build
-cd ..
-```
+   Alternatif olarak proje kökünde `npm run build` komutu da istemci bağımlılıklarını yükleyip derlemeyi oluşturur.
 
-#### 4️⃣ Uygulamayı Başlatın
-```bash
-node server/index.js
-```
-*(Alternatif olarak proje ana dizinindeki `FiWi.bat` dosyasına tıklayabilirsiniz).*
+4. Proje kök dizininden sunucuyu başlatın:
 
-#### 5️⃣ Tarayıcıda Açın
-Tarayıcınızı açıp `http://localhost:3002` adresine gidin. FiWi V2 yönetim paneli hazır!
+   ```bash
+   npm run server
+   ```
+
+   Bu, kök `package.json` içindeki `server` script'ini çalıştırır. Sunucu klasöründen başlatmak isterseniz `npm start` veya `npm run dev` komutlarını kullanabilirsiniz.
+
+5. Tarayıcıda [http://localhost:3002](http://localhost:3002) adresini açın. Sunucu penceresini uygulamayı kullanırken açık bırakın.
+
+İsteğe bağlı: Proje kökündeki `FiWi.bat` dosyası Windows'ta bağımlılık kontrolü, istemci derlemesi ve başlatma adımlarını otomatik yürütür.
+
+### Geliştirme ve test komutları
+
+- İstemci geliştirme sunucusu: `cd client` ardından `npm run dev` (Vite: `http://localhost:3000`).
+- Sunucu testleri: proje kökünden `npm test --prefix server`.
+- İstemci testleri: proje kökünden `npm test --prefix client`.
+- Uçtan uca testler: kök bağımlılıklarını `npm install` ile yükledikten sonra `npm run test:e2e`.
 
 ---
 

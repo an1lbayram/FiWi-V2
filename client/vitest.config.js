@@ -6,6 +6,11 @@ export default defineConfig({
   test: {
     pool: 'threads',
     environment: 'jsdom',
+    environmentOptions: {
+      jsdom: {
+        url: 'http://localhost:3000'
+      }
+    },
     testTimeout: 20000,
     setupFiles: ['./src/test/setup.js'],
     include: ['src/**/*.test.{js,jsx}'],
