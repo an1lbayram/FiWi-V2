@@ -49,10 +49,18 @@ function execPowerShellSafe(command, envVars = {}, options = {}) {
 
 // Windows profile names are passed as data to netsh. Reject control characters,
 // empty values, and unreasonable lengths before starting a child process.
+function hasControlCharacter(value) {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
 function isValidProfileName(profileName) {
   return typeof profileName === 'string' &&
     profileName.length > 0 && profileName.length <= 256 &&
-    !/[\u0000-\u001f\u007f]/.test(profileName) &&
+    !hasControlCharacter(profileName) &&
     profileName.trim().length > 0;
 }
 
