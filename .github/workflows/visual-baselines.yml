@@ -1,0 +1,33 @@
+name: Update visual baselines
+
+# Elle calistirilir. Gorsel regresyon testlerinin Linux (CI) baz
+# goruntulerini GitHub'in kendi ortaminda uretir ve inceleme icin
+# ayri bir dala gonderir. Main'e otomatik yazmaz.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix client
+      - run: npm run build --prefix client
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test e2e/visual.spec.js --project=chromium --update-snapshots
+      - name: Push baselines to a review branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "ci/visual-baselines-${GITHUB_RUN_ID}"
+          git add e2e/visual.spec.js-snapshots
+          git commit -m "test: Linux gorsel baz goruntuleri" || { echo "Degisiklik yok"; exit 0; }
+          git push origin HEAD
