@@ -97,29 +97,6 @@
   text-overflow: ellipsis;
 }
 
-.navbar-author-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--accent-cyan);
-  text-decoration: none;
-  background: rgba(0, 242, 254, 0.08);
-  border: 1px solid var(--border-color);
-  padding: 2px 8px;
-  border-radius: 6px;
-  transition: all 0.2s ease;
-  font-family: var(--font-mono);
-  width: fit-content;
-  margin-top: 2px;
-}
-
-.navbar-author-link:hover {
-  background: var(--border-color);
-  border-color: var(--accent-cyan);
-}
-
 .status-badge-container {
   display: flex;
   align-items: center;
