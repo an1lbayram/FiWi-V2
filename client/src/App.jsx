@@ -15,6 +15,7 @@ import QRModal from './components/QRModal';
 import TerminalModal from './components/TerminalModal';
 
 import './App.css';
+import CreditLink from './components/CreditLink.jsx';
 
 // Local server auth token (see server/index.js). The server prints/writes a
 // fresh random token on every start and requires it (as the X-DatHex-Token
@@ -219,39 +220,7 @@ export default function App() {
             <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', flex: '1 1 240px', textAlign: 'left' }}>
               FiWi V2 © 2026 — Web Based Wi-Fi & Network Intelligence Manager
             </span>
-            <a
-              href="https://an1lbayram-github-io.vercel.app/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '0.82rem',
-                fontWeight: '700',
-                color: 'var(--accent-cyan)',
-                textDecoration: 'none',
-                background: 'rgba(0, 242, 254, 0.1)',
-                border: '1px solid var(--border-color)',
-                padding: '6px 14px',
-                borderRadius: 'var(--radius-md)',
-                transition: 'all 0.2s ease',
-                fontFamily: 'var(--font-mono)',
-                margin: '0 auto'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = 'rgba(0, 242, 254, 0.25)';
-                e.currentTarget.style.borderColor = 'var(--accent-cyan)';
-                e.currentTarget.style.boxShadow = '0 0 15px rgba(0, 242, 254, 0.3)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'rgba(0, 242, 254, 0.1)';
-                e.currentTarget.style.borderColor = 'var(--border-color)';
-                e.currentTarget.style.boxShadow = 'none';
-              }}
-            >
-              &lt;/&gt; Created by an1lbayram
-            </a>
+            <CreditLink placement="footer" live />
           </footer>
 
           {/* Modals */}

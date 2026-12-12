@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
+import CreditLink from './CreditLink.jsx';
 import { Wifi, RefreshCw, Terminal, ShieldCheck, Globe, Sun, Moon, FileSpreadsheet, FileJson } from 'lucide-react';
 
 export default function Navbar({ activeConn, onRefresh, onFullScan, onExport, onToggleTerminal }) {
@@ -23,14 +24,7 @@ export default function Navbar({ activeConn, onRefresh, onFullScan, onExport, on
             <p className="navbar-subtitle">
               {t('subTitle')}
             </p>
-            <a
-              href="https://an1lbayram-github-io.vercel.app/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="navbar-author-link"
-            >
-              &lt;/&gt; Created by an1lbayram
-            </a>
+            <CreditLink placement="header" />
           </div>
         </div>
 
