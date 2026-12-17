@@ -13,6 +13,20 @@
 
 ---
 
+## 🔒 Güvenlik / Security
+
+FiWi V2, bu bilgisayarda kayıtlı Wi-Fi parolalarını açık metin olarak gösterir. Kurmadan önce şunları bilin:
+
+- **Yalnızca kendi bilgisayarınızda kullanın.** Parolalar Windows'un kendi `netsh wlan show profile ... key=clear` komutuyla okunur. Yetkiniz olmayan bir bilgisayarda veya ağda kullanmayın.
+- **Sunucu sadece bu bilgisayara açıktır.** Express sunucusu yalnızca `127.0.0.1:3002` adresini dinler; aynı ağdaki başka cihazlar bağlanamaz.
+- **Parola döndüren uçlar korumalıdır.** Parola listeleme, dışa aktarma ve profil silme istekleri, sunucu her başladığında yeniden üretilen rastgele bir anahtar (`X-DatHex-Token`) ister.
+- **Wi-Fi adları güvenilmeyen girdi sayılır.** Bir ağ adını (SSID) herkes kendi modeminde istediği gibi yazabilir. Bu yüzden ağ adı komut metnine hiç eklenmez; PowerShell'e ortam değişkeni olarak verilir ve komut, kabuk (shell) kullanmayan `execFile` ile çalıştırılır.
+- **Dışa aktarılan dosyalar parola içerir.** JSON ve CSV dışa aktarma dosyalarında parolalar açık metindir; bu dosyaları paylaşmayın ve işiniz bitince silin.
+
+> **EN:** FiWi V2 shows the Wi-Fi passwords saved on this Windows PC in clear text, so only run it on your own machine. The server listens on `127.0.0.1` only, password endpoints need a per-start random token, network names (SSIDs) are treated as untrusted input and never built into a command string, and exported JSON/CSV files contain plain-text passwords.
+
+---
+
 ## ✨ Özellikler / Features
 
 - 🔑 **Kayıtlı Wi-Fi Parolaları (Saved Passwords):** Windows'ta kayıtlı tüm ağları, güvenlik türlerini ve açık parolaları görüntüleme, arama ve tek tıkla kopyalama.
