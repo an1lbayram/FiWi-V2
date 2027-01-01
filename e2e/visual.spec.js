@@ -12,6 +12,10 @@ test.describe('Visual regression', () => {
     test.skip(testInfo.project.name !== 'chromium', 'chromium-desktop-only baseline');
   });
 
+  // The baselines show the page without the month-long Store celebration
+  // (client/src/celebration.js), so they stay valid after it ends.
+  test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2027-03-01T12:00:00Z')));
+
   test('passwords tab matches the visual baseline', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await mockApi(page);
