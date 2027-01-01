@@ -6,6 +6,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
+import StoreCelebration from './components/StoreCelebration';
 import PasswordsTab from './components/PasswordsTab';
 import ActiveStatusTab from './components/ActiveStatusTab';
 import NearbyScanTab from './components/NearbyScanTab';
@@ -180,11 +181,14 @@ export default function App() {
             {/* Main Content Area */}
             <main>
               {activeTab === 'passwords' && (
-                <PasswordsTab
-                  profiles={profiles}
-                  onDeleteProfile={handleDeleteProfile}
-                  onOpenQR={(prof) => setSelectedQRProfile(prof)}
-                />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <StoreCelebration />
+                  <PasswordsTab
+                    profiles={profiles}
+                    onDeleteProfile={handleDeleteProfile}
+                    onOpenQR={(prof) => setSelectedQRProfile(prof)}
+                  />
+                </div>
               )}
 
               {activeTab === 'active' && (

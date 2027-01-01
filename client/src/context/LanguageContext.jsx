@@ -79,7 +79,12 @@ const translations = {
 
     // Theme
     darkMode: 'Karanlık Mod',
-    lightMode: 'Aydınlık Mod'
+    lightMode: 'Aydınlık Mod',
+
+    // Microsoft Store celebration
+    storeTitle: 'FiWi Microsoft Store’da!',
+    storeText: 'Windows uygulamam yayında ve ücretsiz.',
+    storeOpen: 'Store’da aç'
   },
   EN: {
     appTitle: 'FiWi V2',
@@ -159,7 +164,12 @@ const translations = {
 
     // Theme
     darkMode: 'Dark Mode',
-    lightMode: 'Light Mode'
+    lightMode: 'Light Mode',
+
+    // Microsoft Store celebration
+    storeTitle: 'FiWi is on the Microsoft Store!',
+    storeText: 'My Windows app is out, and it’s free.',
+    storeOpen: 'Open in Store'
   }
 };
 
