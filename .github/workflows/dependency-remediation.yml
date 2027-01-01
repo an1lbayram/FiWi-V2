@@ -38,6 +38,10 @@ jobs:
         working-directory: client
         run: npm audit fix || true
 
+      - name: Regenerate client lockfile with security overrides
+        working-directory: client
+        run: npm install --package-lock-only --ignore-scripts
+
       - name: Verify server
         working-directory: server
         run: |
