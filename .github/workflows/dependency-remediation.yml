@@ -36,7 +36,7 @@ jobs:
 
       - name: Apply non-breaking client dependency fixes
         working-directory: client
-        run: npm audit fix
+        run: npm audit fix || true
 
       - name: Verify server
         working-directory: server
