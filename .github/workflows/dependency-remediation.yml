@@ -32,7 +32,7 @@ jobs:
 
       - name: Apply non-breaking server dependency fixes
         working-directory: server
-        run: npm audit fix
+        run: npm audit fix || true
 
       - name: Apply non-breaking client dependency fixes
         working-directory: client
